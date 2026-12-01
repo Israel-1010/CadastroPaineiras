@@ -23,7 +23,14 @@ import { DependenteAdminDialog } from "@/components/dependente-admin-dialog"
 import { pode, type Perfil } from "@/lib/permissoes"
 import { formatCPF, maskCPF, onlyDigits } from "@/lib/cpf"
 import { semAcento, temPalavras } from "@/lib/busca"
-import { DEPENDENCIA_LABEL, DEPENDENCIAS, dependenciaLabel, normalizeDependencia } from "@/lib/types"
+import {
+  DEPENDENCIA_LABEL,
+  DEPENDENCIAS,
+  GENERO_NAO_INFORMADO,
+  dependenciaLabel,
+  nascimentoInformado,
+  normalizeDependencia,
+} from "@/lib/types"
 
 const FILHOS = new Set<string>(["Filho", "Filha", "Enteado"])
 const CONJUGES = new Set<string>(["Conjuge", "Companheiro", "Esposa", "Esposo"])
@@ -113,6 +120,7 @@ export function DependentesAdminList() {
 
   // Data sem timezone: new Date("2010-05-15") é UTC e mostraria o dia anterior no Brasil
   const formatDate = (raw: string) => {
+    if (!nascimentoInformado(raw)) return "Não informado"
     const m = String(raw || "").match(/^(\d{4})-(\d{2})-(\d{2})/)
     return m ? `${m[3]}/${m[2]}/${m[1]}` : String(raw || "")
   }
@@ -134,7 +142,7 @@ export function DependentesAdminList() {
   }
 
   const getGeneroColor = (genero: string) => {
-    switch (genero.toLowerCase()) {
+    switch (String(genero ?? "").toLowerCase()) {
       case "masculino":
         return "bg-blue-50 text-blue-700"
       case "feminino":
@@ -418,9 +426,11 @@ export function DependentesAdminList() {
                       <Badge className={getDependenciaColor(dependente.dependencia)}>
                         {dependenciaLabel(dependente.dependencia, dependente.genero)}
                       </Badge>
-                      <Badge variant="outline" className={getGeneroColor(dependente.genero)}>
-                        {dependente.genero}
-                      </Badge>
+                      {dependente.genero && dependente.genero !== GENERO_NAO_INFORMADO && (
+                        <Badge variant="outline" className={getGeneroColor(dependente.genero)}>
+                          {dependente.genero}
+                        </Badge>
+                      )}
                     </div>
                   </div>
                 </div>

@@ -1,5 +1,5 @@
 import { onlyDigits } from "@/lib/cpf"
-import { dependenciaLabel } from "@/lib/types"
+import { dependenciaLabel, ehTitular, nascimentoInformado } from "@/lib/types"
 
 /**
  * PD-09: dashboard de acessos a partir da tabela `passages` (leituras das catracas).
@@ -33,7 +33,8 @@ export type DependenteBase = {
 
 export type ColaboradorBase = { id: string; re: string; nome_completo: string }
 
-export type TipoPessoa = "dependente" | "colaborador" | "outro"
+/** "pj": prestador PJ, que tirou a própria foto (no cadastro é o titular, dependente de si mesmo) */
+export type TipoPessoa = "dependente" | "colaborador" | "pj" | "outro"
 export type Sentido = "entrada" | "saida"
 export type Genero = "Masculino" | "Feminino"
 
@@ -70,6 +71,8 @@ export type Apto = {
   cpf: string
   dependencia: string
   colaborador: { nome: string; re: string } | null
+  /** Prestador PJ (titular), para o filtro por tipo */
+  pj: boolean
 }
 
 /** Leituras da mesma pessoa com até 2 min de intervalo contam como um único acesso */
@@ -174,16 +177,18 @@ export function montarAcessos(
     const dep = userId.length === 11 ? depPorCpf.get(userId) : undefined
     if (dep) {
       chave = `d:${dep.id}`
+      // Prestador PJ: cadastrado como "dependente" de si mesmo, mas conta à parte nos relatórios
+      const titular = ehTitular(dep)
       pessoas[chave] ??= {
-        tipo: "dependente",
+        tipo: titular ? "pj" : "dependente",
         nome: dep.nome_completo,
         cpf: cpf11(dep.cpf),
         re: null,
         dependencia: dependenciaLabel(dep.dependencia, dep.genero),
-        colaborador: dep.colaborador ? { nome: dep.colaborador.nome_completo, re: dep.colaborador.re } : null,
+        colaborador: !titular && dep.colaborador ? { nome: dep.colaborador.nome_completo, re: dep.colaborador.re } : null,
         cadastrado: true,
         genero: normalizaGenero(dep.genero),
-        nascimento: dep.data_nascimento?.slice(0, 10) || null,
+        nascimento: nascimentoInformado(dep.data_nascimento) ? dep.data_nascimento!.slice(0, 10) : null,
       }
     } else if (PREFIXO_COLABORADOR.test(card)) {
       const re = normalizaRe(card.slice(1))
@@ -261,7 +266,9 @@ export function montarAcessos(
       nome: d.nome_completo,
       cpf: cpf11(d.cpf),
       dependencia: dependenciaLabel(d.dependencia, d.genero),
-      colaborador: d.colaborador ? { nome: d.colaborador.nome_completo, re: d.colaborador.re } : null,
+      // O PJ é responsável por si mesmo: não repete o próprio nome como "colaborador"
+      colaborador: !ehTitular(d) && d.colaborador ? { nome: d.colaborador.nome_completo, re: d.colaborador.re } : null,
+      pj: ehTitular(d),
     }))
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
 

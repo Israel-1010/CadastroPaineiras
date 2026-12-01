@@ -122,9 +122,14 @@ export default function LoginPage() {
               value={re}
               onFocus={() => focusIntoView(reRef.current)}
               onChange={handleReChange}
+              aria-describedby="re-help"
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-pink-500"
               required
             />
+            {/* PJ não tem RE: o cadastro usa os 5 primeiros dígitos do CPF no lugar */}
+            <p id="re-help" className="mt-1 text-xs text-gray-500">
+              Prestador PJ: digite os 5 primeiros números do seu CPF.
+            </p>
           </div>
 
           <div>

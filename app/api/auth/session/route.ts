@@ -3,7 +3,8 @@ import { supabaseAdmin } from "@/lib/supabase/server"
 import { getColaboradorId, unauthorized } from "@/lib/auth"
 import { colaboradorParaTela, dependenteParaTela } from "@/lib/mascara"
 import { termoAceito } from "@/lib/aceite"
-import { TERMO_VERSAO } from "@/lib/termo"
+import { termoPara } from "@/lib/termo"
+import { ehTitular } from "@/lib/types"
 import { passagensDepoisDoEnvio } from "@/lib/passagens"
 
 export const dynamic = "force-dynamic"
@@ -32,13 +33,16 @@ export async function GET() {
 
     // Quem já passou pelo facial com a foto atual não pode mais trocar a foto
     const passagens = await passagensDepoisDoEnvio(dependentes ?? [])
+    // Prestador PJ: o próprio cadastro aparece como titular; a tela e o termo mudam para "sua foto"
+    const pj = (dependentes ?? []).some(ehTitular)
 
     // PD-01: a tela recebe nome, CPF e nascimento já mascarados
     return NextResponse.json({
       colaborador: colaboradorParaTela(colaborador),
       dependentes: (dependentes ?? []).map((d) => dependenteParaTela({ ...d, passou_facial_em: passagens.get(d.id) ?? null })),
+      pj,
       // PD-04: sem aceite da versão atual, a tela mostra o termo e bloqueia câmera/galeria/envio
-      termo: { versao: TERMO_VERSAO, aceito: await termoAceito(colaborador.id) },
+      termo: { versao: termoPara(pj).versao, aceito: await termoAceito(colaborador.id, pj) },
     })
   } catch (error) {
     console.error("[session] erro:", (error as Error).message)

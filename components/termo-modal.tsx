@@ -7,16 +7,19 @@ import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Loader2, ShieldCheck } from "lucide-react"
-import { TERMO_CONCORDO, TERMO_SECOES, TERMO_TITULO, TERMO_VERSAO } from "@/lib/termo"
+import { TERMO_TITULO, termoPara } from "@/lib/termo"
 
 interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
   onAceito: () => void
+  /** Prestador PJ: termo sobre a própria foto */
+  pj?: boolean
 }
 
 // PD-04: termo de consentimento exibido antes de tirar e enviar fotos
-export function TermoModal({ open, onOpenChange, onAceito }: Props) {
+export function TermoModal({ open, onOpenChange, onAceito, pj = false }: Props) {
+  const termo = termoPara(pj)
   const [concordo, setConcordo] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
@@ -35,7 +38,7 @@ export function TermoModal({ open, onOpenChange, onAceito }: Props) {
       const resp = await fetch("/api/termo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ versao: TERMO_VERSAO }),
+        body: JSON.stringify({ versao: termo.versao }),
       })
       const json = await resp.json().catch(() => ({}))
       if (resp.status === 401) throw new Error("Sessão expirada. Faça login novamente.")
@@ -61,11 +64,11 @@ export function TermoModal({ open, onOpenChange, onAceito }: Props) {
           <DialogTitle className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-[var(--primary)]" /> {TERMO_TITULO}
           </DialogTitle>
-          <DialogDescription>Leia antes de tirar e enviar as fotos dos seus dependentes.</DialogDescription>
+          <DialogDescription>{termo.descricao}</DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto space-y-4 rounded border border-[var(--border)] p-4 text-sm text-slate-700">
-          {TERMO_SECOES.map((s) => (
+          {termo.secoes.map((s) => (
             <section key={s.titulo} className="space-y-1">
               <h3 className="font-semibold text-slate-900">{s.titulo}</h3>
               {s.paragrafos?.map((p) => <p key={p}>{p}</p>)}
@@ -78,13 +81,13 @@ export function TermoModal({ open, onOpenChange, onAceito }: Props) {
               )}
             </section>
           ))}
-          <p className="text-xs text-slate-400">Versão {TERMO_VERSAO}</p>
+          <p className="text-xs text-slate-400">Versão {termo.versao}</p>
         </div>
 
         <div className="flex items-start gap-2 pt-2">
           <Checkbox id="termo-concordo" checked={concordo} onCheckedChange={(v) => setConcordo(v === true)} className="mt-0.5" />
           <Label htmlFor="termo-concordo" className="font-normal leading-snug cursor-pointer">
-            {TERMO_CONCORDO}
+            {termo.concordo}
           </Label>
         </div>
 

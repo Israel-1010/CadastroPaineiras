@@ -9,7 +9,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { AlertCircle, CheckCircle2, Loader2, Save } from "lucide-react"
 import { isValidCPF, maskCPFInput, onlyDigits } from "@/lib/cpf"
-import { DEPENDENCIA_LABEL, DEPENDENCIAS, GENEROS, normalizeDependencia } from "@/lib/types"
+import {
+  DEPENDENCIA_LABEL,
+  DEPENDENCIAS,
+  GENERO_NAO_INFORMADO,
+  GENEROS,
+  NASCIMENTO_NAO_INFORMADO,
+  nascimentoInformado,
+  normalizeDependencia,
+} from "@/lib/types"
 
 type ColaboradorResumo = { id: string; re: string; nome_completo: string }
 
@@ -44,9 +52,10 @@ function formDe(d: DependenteEdicao | null | undefined) {
     re: d.colaborador?.re ?? "",
     nome_completo: d.nome_completo,
     cpf: maskCPFInput(onlyDigits(d.cpf).padStart(11, "0")),
+    // "Não informado" (titular PJ) aparece como campo vazio
     genero: GENEROS.find((g) => g.toLowerCase() === String(d.genero ?? "").trim().toLowerCase()) ?? "",
     dependencia: (DEPENDENCIAS as readonly string[]).includes(dep) ? dep : "",
-    data_nascimento: String(d.data_nascimento ?? "").slice(0, 10),
+    data_nascimento: nascimentoInformado(d.data_nascimento) ? String(d.data_nascimento).slice(0, 10) : "",
   }
 }
 
@@ -92,7 +101,11 @@ export function DependenteAdminDialog({ open, onOpenChange, dependente, onSaved 
   const setDependencia = (valor: string) =>
     setForm((f) => ({ ...f, dependencia: valor, genero: GENERO_POR_DEPENDENCIA[valor] ?? f.genero }))
 
-  const completo = Object.values(form).every((v) => v.trim())
+  // Titular PJ: a planilha só tem nome e CPF, então gênero e nascimento são opcionais
+  const titular = form.dependencia === "Titular"
+  const completo = Object.entries(form).every(
+    ([campo, v]) => v.trim() || (titular && (campo === "genero" || campo === "data_nascimento")),
+  )
   // O CPF é a identificação da pessoa nas catracas
   const cpfMudou = edicao && onlyDigits(form.cpf) !== onlyDigits(dependente!.cpf).padStart(11, "0")
 
@@ -108,7 +121,13 @@ export function DependenteAdminDialog({ open, onOpenChange, dependente, onSaved 
       const resp = await fetch(edicao ? `/api/admin/dependentes/${dependente!.id}` : "/api/admin/dependentes", {
         method: edicao ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, re: form.re.trim(), cpf: onlyDigits(form.cpf) }),
+        body: JSON.stringify({
+          ...form,
+          re: form.re.trim(),
+          cpf: onlyDigits(form.cpf),
+          genero: form.genero || (titular ? GENERO_NAO_INFORMADO : ""),
+          data_nascimento: form.data_nascimento || (titular ? NASCIMENTO_NAO_INFORMADO : ""),
+        }),
       })
       const json = await resp.json().catch(() => ({}))
       if (resp.status === 401) throw new Error("Sessão expirada. Faça login novamente.")
@@ -164,7 +183,7 @@ export function DependenteAdminDialog({ open, onOpenChange, dependente, onSaved 
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="nd-nasc">Data de nascimento *</Label>
+              <Label htmlFor="nd-nasc">Data de nascimento {titular ? "(opcional)" : "*"}</Label>
               <Input
                 id="nd-nasc"
                 type="date"
@@ -197,7 +216,7 @@ export function DependenteAdminDialog({ open, onOpenChange, dependente, onSaved 
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Gênero *</Label>
+              <Label>Gênero {titular ? "(opcional)" : "*"}</Label>
               <Select value={form.genero} onValueChange={(v) => set("genero", v)}>
                 <SelectTrigger>
                   <SelectValue placeholder="Selecione" />

@@ -30,9 +30,9 @@ type Resposta = {
   atualizadoEm: string
 }
 
-const TIPOS: TipoPessoa[] = ["dependente", "colaborador", "outro"]
-const TIPO_LABEL: Record<TipoPessoa, string> = { dependente: "Dependentes", colaborador: "Colaboradores", outro: "Outros" }
-const TIPO_SINGULAR: Record<TipoPessoa, string> = { dependente: "Dependente", colaborador: "Colaborador", outro: "Outro" }
+const TIPOS: TipoPessoa[] = ["dependente", "colaborador", "pj", "outro"]
+const TIPO_LABEL: Record<TipoPessoa, string> = { dependente: "Dependentes", colaborador: "Colaboradores", pj: "Prestadores PJ", outro: "Outros" }
+const TIPO_SINGULAR: Record<TipoPessoa, string> = { dependente: "Dependente", colaborador: "Colaborador", pj: "Prestador PJ", outro: "Outro" }
 const SENTIDO_LABEL: Record<Sentido, string> = { entrada: "Entrada", saida: "Saída" }
 
 // Cores fixas por sentido (a cor segue a série, nunca a posição)
@@ -70,7 +70,8 @@ function idadeEm(nascimento: string | null, iso: string) {
 type Perfil = "homem" | "mulher" | "crianca" | "sem_info"
 const PERFIL_LABEL: Record<Perfil, string> = { homem: "Homens", mulher: "Mulheres", crianca: "Crianças", sem_info: "Sem informação" }
 function perfilDe(p: Pessoa, emIso: string): Perfil {
-  if (p.tipo !== "dependente") return "sem_info"
+  // Sexo e nascimento só existem no cadastro de dependentes e PJs (o PJ veio sem eles; o RH pode completar)
+  if (p.tipo !== "dependente" && p.tipo !== "pj") return "sem_info"
   const idade = idadeEm(p.nascimento, emIso)
   if (idade != null && idade < IDADE_CRIANCA) return "crianca"
   return p.genero === "Masculino" ? "homem" : p.genero === "Feminino" ? "mulher" : "sem_info"
@@ -195,7 +196,7 @@ export function DashboardAcessos() {
 
   const resumo = useMemo(() => {
     const pessoas = new Map<string, string>() // pessoa -> primeiro acesso
-    const porTipo: Record<TipoPessoa, Set<string>> = { dependente: new Set(), colaborador: new Set(), outro: new Set() }
+    const porTipo: Record<TipoPessoa, Set<string>> = { dependente: new Set(), colaborador: new Set(), pj: new Set(), outro: new Set() }
     let entradas = 0
     let saidas = 0
     let leituras = 0
@@ -308,7 +309,11 @@ export function DashboardAcessos() {
   const linhaDoTempo = useMemo(() => (dados ? filtrados.filter((a) => casa(dados.pessoas[a.p])) : []), [filtrados, dados, casa])
 
   const naoEntraramTodos = useMemo(() => (dados ? dados.aptos.filter((ap) => !resumo.entraram.has(ap.p)) : []), [dados, resumo])
-  const naoEntraram = useMemo(() => naoEntraramTodos.filter((ap) => casa(ap)), [naoEntraramTodos, casa])
+  // Filtro de tipo: "Dependentes" mostra só dependentes; "Prestadores PJ", só os PJs
+  const naoEntraram = useMemo(
+    () => naoEntraramTodos.filter((ap) => casa(ap) && (tipo === "todos" || (tipo === "pj") === ap.pj)),
+    [naoEntraramTodos, casa, tipo],
+  )
 
   const fmt = umDia ? hora : diaHora
   const identificacao = (p: Pessoa) => (p.cpf ? formatCPF(p.cpf) : p.re ? `RE ${p.re}` : "—")
@@ -392,6 +397,7 @@ export function DashboardAcessos() {
       porTipo: [
         { rotulo: "Dependentes", valor: resumo.porTipo.dependente.size },
         { rotulo: "Colaboradores", valor: resumo.porTipo.colaborador.size },
+        { rotulo: "Prestadores PJ", valor: resumo.porTipo.pj.size },
         { rotulo: "Outros", valor: resumo.porTipo.outro.size, detalhe: "fora do cadastro" },
       ],
       perfil: [
@@ -586,6 +592,7 @@ export function DashboardAcessos() {
                       detalhe: resumo.aptos ? `${numero(resumo.aptosQueEntraram)} de ${numero(resumo.aptos)} com foto aceita entraram` : undefined,
                     },
                     { rotulo: "Colaboradores", valor: resumo.porTipo.colaborador.size },
+                    { rotulo: "Prestadores PJ", valor: resumo.porTipo.pj.size },
                     { rotulo: "Outros", valor: resumo.porTipo.outro.size, detalhe: "fora do cadastro" },
                   ]}
                 />
@@ -780,9 +787,9 @@ export function DashboardAcessos() {
                 </TabsContent>
 
                 <TabsContent value="nao">
-                  <p className="text-xs text-slate-500 mb-2">Dependentes com foto aceita pelas catracas que não entraram no período.</p>
-                  {tipo !== "todos" && tipo !== "dependente" ? (
-                    <p className="text-sm text-slate-500">Escolha o tipo &quot;Todos&quot; ou &quot;Dependentes&quot; para ver esta lista.</p>
+                  <p className="text-xs text-slate-500 mb-2">Dependentes e prestadores PJ com foto aceita pelas catracas que não entraram no período.</p>
+                  {tipo === "colaborador" || tipo === "outro" ? (
+                    <p className="text-sm text-slate-500">Escolha o tipo &quot;Todos&quot;, &quot;Dependentes&quot; ou &quot;Prestadores PJ&quot; para ver esta lista.</p>
                   ) : (
                     <Lista vazio={naoEntraram.length === 0}>
                       {naoEntraram.slice(0, MAX_LINHAS).map((ap) => (

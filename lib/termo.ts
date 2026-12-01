@@ -103,3 +103,99 @@ export const TERMO_SECOES: SecaoTermo[] = [
 
 export const TERMO_CONCORDO =
   "Li e entendi este termo. Como responsável pelos dependentes cadastrados, autorizo o uso das fotos e dos dados deles para a entrada por reconhecimento facial na Festa dos Colaboradores, nas condições descritas."
+
+// ---------------------------------------------------------------------------------------------
+// Prestador PJ: autoriza o uso da PRÓPRIA foto (e dos dependentes que o RH cadastrar para ele).
+// Versão própria: o aceite gravado mostra qual texto foi aceito. Ao mudar, mude TERMO_PJ_VERSAO.
+
+export const TERMO_PJ_VERSAO = "1.0-PJ"
+
+/** Seções iguais nos dois termos (mesmo texto aceito pelos colaboradores) */
+const comum = (numero: string) => TERMO_SECOES.find((s) => s.titulo.startsWith(numero))!
+
+export const TERMO_PJ_SECOES: SecaoTermo[] = [
+  {
+    titulo: "Em resumo",
+    paragrafos: [
+      `A foto do seu rosto serve só para você entrar na Festa dos Colaboradores pelo reconhecimento facial das catracas. As fotos e os registros são apagados em até ${TERMO_PRAZO_EXCLUSAO} depois do evento. Aceitar é opcional, e você pode desistir quando quiser, pelo RH.`,
+    ],
+  },
+  comum("1."),
+  {
+    titulo: "2. Para que os dados são usados",
+    paragrafos: ["Os dados são usados somente para:"],
+    itens: [
+      "cadastrar o seu rosto nas catracas e liberar a sua entrada por reconhecimento facial na Festa dos Colaboradores de 2026;",
+      "registrar as passagens pelas catracas (data, hora, entrada ou saída), para o controle de acesso e a segurança do evento;",
+      "produzir relatórios para a Diretoria com números totais do evento (entradas, saídas e quantidade de homens, mulheres e crianças), sem identificar nenhuma pessoa;",
+      "manter o histórico dos envios de foto, para resolver problemas e comprovar quem fez cada envio.",
+    ],
+  },
+  {
+    titulo: "3. Quais dados são tratados",
+    itens: [
+      "Seus: nome, CPF e a foto do rosto. A foto gera um dado biométrico, que a LGPD considera dado pessoal sensível (art. 11).",
+      "Dos dependentes que o RH cadastrar a seu pedido, se houver: nome, CPF, data de nascimento, sexo, parentesco e a foto do rosto.",
+      "Das passagens pelas catracas: data e hora, se foi entrada ou saída, a catraca usada e o grau de semelhança do reconhecimento.",
+      "De cada envio de foto: data e hora, endereço IP, o tipo de aparelho usado e se a catraca aceitou ou recusou a foto. A foto recusada fica guardada só nesse histórico e nunca é usada para liberar a entrada.",
+    ],
+  },
+  {
+    titulo: "4. Base legal",
+    paragrafos: [
+      "O tratamento se baseia no seu consentimento específico e destacado, dado neste termo (LGPD, art. 11, inciso I). Para dependentes crianças e adolescentes que você tiver cadastrado, o consentimento é dado por você, como responsável legal, e os dados são usados no melhor interesse deles (LGPD, art. 14).",
+    ],
+  },
+  {
+    titulo: "5. Como funciona o envio da foto",
+    itens: [
+      "A foto só vale depois que a catraca a aceita. Se ela for recusada, você pode tirar outra.",
+      "Depois que você passa pela catraca com a foto enviada, ela não pode mais ser trocada pelo sistema. Para trocar, procure o RH.",
+      "Use uma foto só do seu rosto, de frente e bem iluminada, sem boné e sem óculos escuros, sem outras pessoas na imagem.",
+    ],
+  },
+  comum("6."),
+  comum("7."),
+  comum("8."),
+  {
+    titulo: "9. Suas declarações",
+    paragrafos: ["Ao aceitar, declaro que:"],
+    itens: [
+      "a foto enviada é verdadeira e mostra o meu próprio rosto;",
+      "se eu tiver dependentes cadastrados, sou responsável legal pelos menores de idade e consinto em nome deles, e os maiores de idade foram informados e concordam com o envio das próprias fotos.",
+    ],
+  },
+  {
+    titulo: "10. Seus direitos",
+    paragrafos: [
+      "Você pode, a qualquer momento, pedir ao Departamento de RH do Clube: a confirmação de que os dados são tratados, o acesso a eles, a correção de dados errados, a exclusão das fotos e dos dados, informações sobre com quem são compartilhados e a revogação deste consentimento.",
+      "Se você revogar, a foto é retirada das catracas e você deixa de entrar por reconhecimento facial. A revogação não afeta o que foi feito antes dela.",
+    ],
+  },
+  {
+    titulo: "11. Aceitar é opcional",
+    paragrafos: [
+      "Não aceitar este termo, ou revogá-lo depois, não traz nenhuma consequência para o seu contrato com o Clube. Sem o aceite, a foto não é enviada às catracas, e o RH orienta como você pode entrar no evento.",
+    ],
+  },
+]
+
+export const TERMO_PJ_CONCORDO =
+  "Li e entendi este termo. Autorizo o uso da minha foto e dos meus dados, e dos meus dependentes, se houver, para a entrada por reconhecimento facial na Festa dos Colaboradores, nas condições descritas."
+
+/** Texto e versão do termo para quem está logado: colaborador ou prestador PJ */
+export function termoPara(pj: boolean) {
+  return pj
+    ? {
+        versao: TERMO_PJ_VERSAO,
+        secoes: TERMO_PJ_SECOES,
+        concordo: TERMO_PJ_CONCORDO,
+        descricao: "Leia antes de tirar e enviar a sua foto.",
+      }
+    : {
+        versao: TERMO_VERSAO,
+        secoes: TERMO_SECOES,
+        concordo: TERMO_CONCORDO,
+        descricao: "Leia antes de tirar e enviar as fotos dos seus dependentes.",
+      }
+}

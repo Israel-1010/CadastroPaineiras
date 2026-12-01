@@ -1,6 +1,7 @@
 // PD-01: dados pessoais que vão para a tela do colaborador saem do servidor já mascarados.
 // O CPF completo continua só no banco e no servidor (envio às catracas usa o id do dependente).
 import { maskCPF } from "@/lib/cpf"
+import { nascimentoInformado } from "@/lib/types"
 
 const CONECTIVOS = new Set(["DA", "DE", "DO", "DAS", "DOS", "E", "D"])
 
@@ -11,8 +12,9 @@ export function mascararNome(nome: string | null | undefined) {
   return [primeiro, ...iniciais].join(" ")
 }
 
-/** "2015-05-12" -> "12/05/****" */
+/** "2015-05-12" -> "12/05/****"; nascimento não informado (PJ) -> "" */
 export function mascararNascimento(iso: string | null | undefined) {
+  if (!nascimentoInformado(iso)) return ""
   const m = String(iso ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/)
   return m ? `${m[3]}/${m[2]}/****` : ""
 }

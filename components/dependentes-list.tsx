@@ -10,7 +10,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { NovoDependenteModal } from "@/components/novo-dependente-modal"
 import { PhotoUpload } from "@/components/photo-upload"
 import { TermoModal } from "@/components/termo-modal"
-import { dependenciaLabel, normalizeDependencia, type Dependente } from "@/lib/types"
+import { GENERO_NAO_INFORMADO, dependenciaLabel, ehTitular, normalizeDependencia, type Dependente } from "@/lib/types"
 import { ORIENTACAO_FOTO } from "@/lib/mensagens"
 
 type EstadoEnvio = { status: "enviando" | "ok" | "erro"; mensagem?: string }
@@ -20,9 +20,11 @@ interface DependentesListProps {
   colaboradorId: string
   /** PD-04: aceite da versão atual do termo de consentimento */
   termoAceito: boolean
+  /** Prestador PJ: o próprio cadastro é o titular; a tela fala em "sua foto" */
+  pj?: boolean
 }
 
-export function DependentesList({ dependentes: initialDependentes, colaboradorId, termoAceito }: DependentesListProps) {
+export function DependentesList({ dependentes: initialDependentes, colaboradorId, termoAceito, pj = false }: DependentesListProps) {
   const [dependentes, setDependentes] = useState(initialDependentes)
   const [isNewModalOpen, setIsNewModalOpen] = useState(false)
   // Sem aceite: câmera, galeria e envio bloqueados; o termo abre sozinho na primeira vez
@@ -68,7 +70,7 @@ export function DependentesList({ dependentes: initialDependentes, colaboradorId
   }
 
   const getGeneroClass = (genero: string) => {
-    const g = genero.toLowerCase()
+    const g = String(genero ?? "").toLowerCase()
     if (g === "feminino") return "bg-[var(--secondary)] text-[var(--accent-foreground)] border border-[var(--border)]"
     if (g === "masculino") return "bg-[var(--secondary)] text-[var(--accent-foreground)] border border-[var(--border)]"
     return "bg-[var(--secondary)] text-[var(--accent-foreground)] border border-[var(--border)]"
@@ -152,19 +154,24 @@ export function DependentesList({ dependentes: initialDependentes, colaboradorId
 
   const handleOpenNewModal = () => setIsNewModalOpen(true)
 
+  // PJ: o próprio cadastro (titular) vem primeiro e o título fala em "sua foto"
+  const lista = [...dependentes].sort((a, b) => Number(ehTitular(b)) - Number(ehTitular(a)))
+  const titulo = pj ? (dependentes.length > 1 ? "Fotos" : "Sua foto") : "Dependentes"
+  const subtitulo = pj
+    ? dependentes.length > 1
+      ? `Você e ${dependentes.length - 1} dependente${dependentes.length > 2 ? "s" : ""}`
+      : "Tire ou escolha uma foto do seu rosto para entrar na festa pelo reconhecimento facial"
+    : dependentes.length === 0
+      ? "Nenhum dependente cadastrado"
+      : `${dependentes.length} dependente${dependentes.length > 1 ? "s" : ""} cadastrado${dependentes.length > 1 ? "s" : ""}`
+
   return (
     <div className="space-y-6">
       {/* Cabeçalho da seção */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-xl sm:text-2xl font-semibold text-[var(--color-foreground)] tracking-tight">Dependentes</h2>
-          <p className="text-sm text-[var(--muted-foreground)]">
-            {dependentes.length === 0
-              ? "Nenhum dependente cadastrado"
-              : `${dependentes.length} dependente${dependentes.length > 1 ? "s" : ""} cadastrado${
-                  dependentes.length > 1 ? "s" : ""
-                }`}
-          </p>
+          <h2 className="text-xl sm:text-2xl font-semibold text-[var(--color-foreground)] tracking-tight">{titulo}</h2>
+          <p className="text-sm text-[var(--muted-foreground)]">{subtitulo}</p>
         </div>
       </div>
 
@@ -180,7 +187,7 @@ export function DependentesList({ dependentes: initialDependentes, colaboradorId
         </Alert>
       )}
 
-      <TermoModal open={termoAberto} onOpenChange={setTermoAberto} onAceito={() => setAceito(true)} />
+      <TermoModal open={termoAberto} onOpenChange={setTermoAberto} onAceito={() => setAceito(true)} pj={pj} />
 
       {/* Estado vazio */}
       {dependentes.length === 0 ? (
@@ -195,7 +202,7 @@ export function DependentesList({ dependentes: initialDependentes, colaboradorId
       ) : (
         // Grid responsivo
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {dependentes.map((dependente) => (
+          {lista.map((dependente) => (
             <Card
               key={dependente.id}
               className="rounded-2xl border-[var(--border)] hover:shadow-[0_16px_36px_-14px_rgba(236,0,139,.25)] transition-shadow bg-white"
@@ -219,10 +226,12 @@ export function DependentesList({ dependentes: initialDependentes, colaboradorId
                     </CardTitle>
 
                     <div className="mt-1 flex flex-wrap items-center gap-2">
-                      <Badge className={getDependenciaClass(dependente.dependencia)}>{dependenciaLabel(dependente.dependencia, dependente.genero)}</Badge>
-                      <Badge variant="outline" className={getGeneroClass(dependente.genero)}>
-                        {dependente.genero}
-                      </Badge>
+                      <Badge className={getDependenciaClass(dependente.dependencia)}>{ehTitular(dependente) ? "Você" : dependenciaLabel(dependente.dependencia, dependente.genero)}</Badge>
+                      {dependente.genero && dependente.genero !== GENERO_NAO_INFORMADO && (
+                        <Badge variant="outline" className={getGeneroClass(dependente.genero)}>
+                          {dependente.genero}
+                        </Badge>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -235,10 +244,13 @@ export function DependentesList({ dependentes: initialDependentes, colaboradorId
                   <span className="truncate">CPF: {dependente.cpf}</span>
                 </div>
 
-                <div className="flex items-center gap-2 text-sm text-[var(--accent-foreground)]">
-                  <Calendar className="w-4 h-4 text-[var(--primary)]" />
-                  <span className="truncate">Nascimento: {dependente.data_nascimento}</span>
-                </div>
+                {/* PJ sem nascimento na planilha: o servidor manda vazio */}
+                {dependente.data_nascimento && (
+                  <div className="flex items-center gap-2 text-sm text-[var(--accent-foreground)]">
+                    <Calendar className="w-4 h-4 text-[var(--primary)]" />
+                    <span className="truncate">Nascimento: {dependente.data_nascimento}</span>
+                  </div>
+                )}
 
                 <div className="pt-2 space-y-2">
                   {/* Já passou pelo facial com a foto atual: sem câmera, galeria nem envio */}
@@ -255,7 +267,10 @@ export function DependentesList({ dependentes: initialDependentes, colaboradorId
                   {dependente.foto_url || pendente[dependente.id] ? (
                     <p className="text-xs text-[var(--muted-foreground)]">Trocar foto (a nova vai direto para as catracas):</p>
                   ) : (
-                    <p className="text-xs text-amber-600">Sem foto. Tire ou escolha uma foto do dependente; ela vai direto para as catracas:</p>
+                    <p className="text-xs text-amber-600">
+                      Sem foto. Tire ou escolha uma foto {ehTitular(dependente) ? "do seu rosto" : "do dependente"}; ela vai direto
+                      para as catracas:
+                    </p>
                   )}
                   <PhotoUpload
                     variant="buttons"

@@ -6,7 +6,7 @@ import { enviarFaceDependente, type ResultadoFacial } from "@/lib/facial"
 import { registrarEnvio } from "@/lib/log-envios"
 import { photoKeyFromUrl } from "@/lib/s3"
 import { onlyDigits } from "@/lib/cpf"
-import { dependenteSchema, firstIssue } from "@/lib/validation"
+import { dependenteAdminSchema, firstIssue } from "@/lib/validation"
 
 export const runtime = "nodejs"
 
@@ -66,7 +66,7 @@ async function editarDados(request: NextRequest, body: Record<string, unknown>, 
 
     const re = typeof body?.re === "string" ? body.re.trim() : ""
     if (!re) return NextResponse.json({ error: "Informe o RE do colaborador" }, { status: 400 })
-    const parsed = dependenteSchema.omit({ foto_url: true }).safeParse(body)
+    const parsed = dependenteAdminSchema.safeParse(body)
     if (!parsed.success) return NextResponse.json({ error: firstIssue(parsed.error) }, { status: 400 })
     const input = parsed.data
 

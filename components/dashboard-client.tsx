@@ -11,6 +11,8 @@ export function DashboardClient() {
     colaborador: Colaborador
     dependentes: Dependente[]
     termo: { versao: string; aceito: boolean }
+    /** Prestador PJ (entra com os 5 primeiros dígitos do CPF e tira a própria foto) */
+    pj?: boolean
   } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
@@ -58,13 +60,13 @@ export function DashboardClient() {
     )
   }
 
-  const { colaborador, dependentes, termo } = data
+  const { colaborador, dependentes, termo, pj = false } = data
 
   return (
     <div className="min-h-screen bg-gray-50">
       <DashboardHeader colaborador={colaborador} />
       <main className="container mx-auto px-4 py-8">
-        <DependentesList dependentes={dependentes} colaboradorId={colaborador.id} termoAceito={termo.aceito} />
+        <DependentesList dependentes={dependentes} colaboradorId={colaborador.id} termoAceito={termo.aceito} pj={pj} />
       </main>
     </div>
   )

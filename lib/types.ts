@@ -12,7 +12,23 @@ export const DEPENDENCIAS = [
   "Esposo",
   "Mae",
   "Outros",
+  // Prestador PJ: entra com RE = 5 primeiros dígitos do CPF e é "dependente" de si mesmo, para tirar a própria foto
+  "Titular",
 ] as const
+
+/**
+ * PJ: a planilha só tem nome e CPF, e o banco exige sexo e nascimento. Estes valores marcam
+ * "não informado" e só são aceitos para o titular PJ; as telas não mostram a data marcadora.
+ */
+export const GENERO_NAO_INFORMADO = "Não informado"
+export const NASCIMENTO_NAO_INFORMADO = "1900-01-01"
+
+/** Nascimento de verdade (vazio ou a data marcadora do PJ = não informado) */
+export const nascimentoInformado = (iso: string | null | undefined) =>
+  Boolean(iso) && !String(iso).startsWith(NASCIMENTO_NAO_INFORMADO)
+
+/** Cadastro do próprio prestador PJ (não é dependente de outra pessoa) */
+export const ehTitular = (d: { dependencia?: string | null }) => normalizeDependencia(String(d.dependencia ?? "")) === "Titular"
 
 export type Genero = (typeof GENEROS)[number]
 export type Dependencia = (typeof DEPENDENCIAS)[number]
@@ -27,6 +43,7 @@ export const DEPENDENCIA_LABEL: Record<Dependencia, string> = {
   Esposo: "Esposo",
   Mae: "Mãe",
   Outros: "Outros",
+  Titular: "Titular (PJ)",
 }
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase()

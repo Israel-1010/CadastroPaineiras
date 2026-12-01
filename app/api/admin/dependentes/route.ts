@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { fetchAll, isUniqueViolation, supabaseAdmin } from "@/lib/supabase/server"
 import { audit, exigirAdmin } from "@/lib/auth"
-import { dependenteSchema, firstIssue } from "@/lib/validation"
+import { dependenteAdminSchema, firstIssue } from "@/lib/validation"
 
 export const dynamic = "force-dynamic"
 
@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     const re = typeof body?.re === "string" ? body.re.trim() : ""
     if (!re) return NextResponse.json({ error: "Informe o RE do colaborador" }, { status: 400 })
 
-    const parsed = dependenteSchema.omit({ foto_url: true }).safeParse(body)
+    const parsed = dependenteAdminSchema.safeParse(body)
     if (!parsed.success) return NextResponse.json({ error: firstIssue(parsed.error) }, { status: 400 })
     const input = parsed.data
 

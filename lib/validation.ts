@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { isValidCPF, onlyDigits } from "@/lib/cpf"
-import { DEPENDENCIAS, GENEROS, normalizeDependencia } from "@/lib/types"
+import { DEPENDENCIAS, GENERO_NAO_INFORMADO, GENEROS, NASCIMENTO_NAO_INFORMADO, normalizeDependencia } from "@/lib/types"
 
 /** "YYYY-MM-DD" válida, entre 1900-01-01 e hoje */
 export function isValidBirthDate(value: string) {
@@ -23,10 +23,10 @@ export const cpfSchema = z
   .transform(onlyDigits)
   .refine(isValidCPF, "CPF inválido")
 
-export const dependenteSchema = z.object({
+const dependenteCampos = z.object({
   nome_completo: nome,
   cpf: cpfSchema,
-  genero: z.enum(GENEROS, { errorMap: () => ({ message: "Gênero inválido" }) }),
+  genero: z.enum([...GENEROS, GENERO_NAO_INFORMADO], { errorMap: () => ({ message: "Gênero inválido" }) }),
   dependencia: z
     .string()
     .transform(normalizeDependencia)
@@ -34,6 +34,19 @@ export const dependenteSchema = z.object({
   data_nascimento: z.string().refine(isValidBirthDate, "Data de nascimento inválida"),
   foto_url: z.string().url().max(1000).nullish(),
 })
+
+/** Sexo e nascimento "não informados" só valem para o titular PJ (a planilha de PJ não tem esses dados) */
+function regraTitular(d: { genero: string; dependencia: string; data_nascimento: string }, ctx: z.RefinementCtx) {
+  if (d.dependencia === "Titular") return
+  if (d.genero === GENERO_NAO_INFORMADO) ctx.addIssue({ code: "custom", path: ["genero"], message: "Gênero inválido" })
+  if (d.data_nascimento === NASCIMENTO_NAO_INFORMADO) {
+    ctx.addIssue({ code: "custom", path: ["data_nascimento"], message: "Data de nascimento inválida" })
+  }
+}
+
+export const dependenteSchema = dependenteCampos.superRefine(regraTitular)
+/** Cadastro e edição pelo painel (a foto é tirada depois pelo colaborador) */
+export const dependenteAdminSchema = dependenteCampos.omit({ foto_url: true }).superRefine(regraTitular)
 
 export const colaboradorSchema = z.object({
   re: z.string().trim().regex(/^\d{1,20}$/, "RE deve conter apenas números"),
