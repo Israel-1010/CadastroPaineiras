@@ -195,11 +195,20 @@ export async function syncFace(cpf: string, nomeCompleto: string, photo: Buffer)
 
 // ===== Cartão de acesso (recordUpdater AccessControlCard) =====
 
-/** Data no formato do Dahua: "YYYYMMDD%20HHMMSS" (horário local do servidor) */
+// A catraca compara a validade com a hora local dela (Brasília). O container roda em UTC: usar a hora "local"
+// do servidor gravava o início 3 h no futuro e a foto enviada ficava "fora do período de validade" por 3 h.
+// Brasília não tem horário de verão desde 2019.
+const FUSO_BRASILIA_MS = -3 * 60 * 60 * 1000
+
+/** Data no formato do Dahua: "YYYYMMDD%20HHMMSS", no horário de Brasília */
 function dahuaDateParam(d: Date) {
+  const b = new Date(d.getTime() + FUSO_BRASILIA_MS)
   const pad = (n: number) => String(n).padStart(2, "0")
-  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}%20${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`
+  return `${b.getUTCFullYear()}${pad(b.getUTCMonth() + 1)}${pad(b.getUTCDate())}%20${pad(b.getUTCHours())}${pad(b.getUTCMinutes())}${pad(b.getUTCSeconds())}`
 }
+
+/** Folga no início da validade: catraca com relógio atrasado (ou fuso errado) não bloqueia a foto recém-enviada */
+const FOLGA_INICIO_MS = 24 * 60 * 60 * 1000
 
 function buildCardQuery(p: { nome: string; cpf: string; password: string | null; start: string; end: string; cardType: number }) {
   const q = [
@@ -222,7 +231,7 @@ async function upsertCardOnIp(ip: string, cpf: string, nome: string, user: strin
   const now = new Date()
   const end = new Date(now)
   end.setFullYear(now.getFullYear() + 10)
-  const dates = { start: dahuaDateParam(now), end: dahuaDateParam(end) }
+  const dates = { start: dahuaDateParam(new Date(now.getTime() - FOLGA_INICIO_MS)), end: dahuaDateParam(end) }
   const cardPassword = process.env.DAHUA_CARD_PASSWORD || "123456"
 
   const get = async (url: string) => {
