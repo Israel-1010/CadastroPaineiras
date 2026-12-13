@@ -151,6 +151,38 @@ function indicePorNome(colaboradores: ColaboradorBase[]) {
   return (nome: string | null) => (nome ? indice.get(chaveNome(nome)) ?? null : null)
 }
 
+/** Diferença maior que isso não é relógio errado: é leitura entregue com atraso (catraca reenviando) */
+const MAX_ACERTO_RELOGIO_MS = 10 * 60 * 1000
+
+const chaveRelogio = (ps: Passagem) => `${normalizaIp(ps.device_ip)}|${(ps.timestamp ?? "").slice(0, 10)}`
+
+/**
+ * Cada catraca tem relógio próprio, e eles não batem (em 13/12/2026 a entrada estava 1min38s adiantada e a saída,
+ * 40s). Quem entrava e saía em seguida ficava com a saída "antes" da entrada e aparecia como no clube.
+ * O coletor anota quando recebeu cada leitura (recorded_at), num relógio só para todas. A diferença típica (mediana)
+ * de cada catraca no dia acerta os horários dela; a ordem das leituras da mesma catraca não muda.
+ * Devolve "ip|dia" -> milissegundos a somar no timestamp.
+ */
+export function acertosDeRelogio(passagens: Passagem[]): Map<string, number> {
+  const diferencas = new Map<string, number[]>()
+  for (const ps of passagens) {
+    if (!ps.timestamp || !ps.recorded_at) continue
+    const d = Date.parse(ps.recorded_at) - Date.parse(ps.timestamp)
+    if (!Number.isFinite(d)) continue
+    const k = chaveRelogio(ps)
+    const lista = diferencas.get(k) ?? []
+    lista.push(d)
+    diferencas.set(k, lista)
+  }
+  const acertos = new Map<string, number>()
+  for (const [k, lista] of diferencas) {
+    lista.sort((a, b) => a - b)
+    const mediana = lista[Math.floor(lista.length / 2)]
+    if (Math.abs(mediana) <= MAX_ACERTO_RELOGIO_MS) acertos.set(k, mediana)
+  }
+  return acertos
+}
+
 export function montarAcessos(
   passagens: Passagem[],
   dependentes: DependenteBase[],
@@ -160,16 +192,20 @@ export function montarAcessos(
   const depPorCpf = new Map(dependentes.map((d) => [cpf11(d.cpf), d]))
   const colPorRe = new Map(colaboradores.map((c) => [normalizaRe(c.re), c]))
   const colPorNome = indicePorNome(colaboradores)
+  const acertos = acertosDeRelogio(passagens)
 
   const pessoas: Record<string, Pessoa> = {}
-  const leiturasPorPessoa = new Map<string, Array<{ t: number; em: string; catraca: string; sentido: Sentido; sim: number | null }>>()
+  const leiturasPorPessoa = new Map<string, Array<{ t: number; catraca: string; sentido: Sentido; sim: number | null }>>()
   // Sentido pelo IP da catraca; sem IP conhecido, vale o "type" informado por ela
   const sentidoDe = (ps: Passagem): Sentido => sentidos[normalizaIp(ps.device_ip)] ?? (ps.type === "Exit" ? "saida" : "entrada")
   const semPerfil = { genero: null, nascimento: null }
 
   for (const ps of passagens) {
-    const em = ps.timestamp ?? ps.recorded_at
-    if (!em) continue
+    const bruto = ps.timestamp ?? ps.recorded_at
+    if (!bruto) continue
+    // Horário da catraca acertado pelo relógio do coletor (sem timestamp, recorded_at já é desse relógio)
+    const t = Date.parse(bruto) + (ps.timestamp ? acertos.get(chaveRelogio(ps)) ?? 0 : 0)
+    if (!Number.isFinite(t)) continue
     const userId = onlyDigits(ps.user_id ?? "")
     const card = (ps.card_no ?? "").trim()
     let chave: string
@@ -234,7 +270,7 @@ export function montarAcessos(
     }
 
     const lista = leiturasPorPessoa.get(chave) ?? []
-    lista.push({ t: Date.parse(em), em, catraca: normalizaIp(ps.device_ip), sentido: sentidoDe(ps), sim: ps.similarity })
+    lista.push({ t, catraca: normalizaIp(ps.device_ip), sentido: sentidoDe(ps), sim: ps.similarity })
     leiturasPorPessoa.set(chave, lista)
   }
 
