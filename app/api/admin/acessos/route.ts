@@ -84,7 +84,7 @@ export async function GET(request: NextRequest) {
           .range(from, to) as any,
       ),
       fetchAll<ColaboradorBase>((from, to) =>
-        supabaseAdmin.from("colaboradores").select("id, re, nome_completo").order("id").range(from, to),
+        supabaseAdmin.from("colaboradores").select("id, re, nome_completo, cpf").order("id").range(from, to),
       ),
     ])
 
